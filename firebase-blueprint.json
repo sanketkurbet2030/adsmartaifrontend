@@ -1,0 +1,274 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and notification/theme preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "companyName": { "type": "string", "maxLength": 120 },
+        "roleTitle": { "type": "string", "maxLength": 80 },
+        "currency": { "type": "string", "enum": ["INR", "USD", "EUR", "GBP"] },
+        "themePreference": { "type": "string", "enum": ["obsidian", "slate"] },
+        "emailAlertsEnabled": { "type": "boolean" },
+        "weeklyDigestEnabled": { "type": "boolean" },
+        "onboardingCompleted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "currency", "themePreference", "emailAlertsEnabled", "weeklyDigestEnabled", "onboardingCompleted", "createdAt", "updatedAt"]
+    },
+    "BrandProfile": {
+      "title": "BrandProfile",
+      "description": "Brand and advertising configuration owned by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "industry": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "productOrService": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "targetAudience": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "preferredPlatforms": { "type": "array", "description": "Up to 8 advertising channels" },
+        "monthlyBudget": { "type": "number" },
+        "campaignObjective": { "type": "string", "enum": ["Awareness", "Traffic", "Leads", "Conversions", "Retention"] },
+        "targetCpa": { "type": "number" },
+        "targetRoas": { "type": "number" },
+        "zeroConvSpendThreshold": { "type": "number" },
+        "lowConvCtrThreshold": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "businessName", "industry", "productOrService", "targetAudience", "preferredPlatforms", "monthlyBudget", "campaignObjective", "targetCpa", "targetRoas", "createdAt", "updatedAt"]
+    },
+    "CampaignRecord": {
+      "title": "CampaignRecord",
+      "description": "Structured advertising campaign performance record linked to a brand.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "brandId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uploadId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "platform": { "type": "string", "enum": ["Google Ads", "Instagram Ads", "Facebook Ads", "LinkedIn Ads", "YouTube Ads", "Other"] },
+        "campaignName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "date": { "type": "string", "minLength": 8, "maxLength": 32 },
+        "impressions": { "type": "number" },
+        "clicks": { "type": "number" },
+        "spend": { "type": "number" },
+        "conversions": { "type": "number" },
+        "revenue": { "type": "number" },
+        "objective": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "brandId", "platform", "campaignName", "date", "impressions", "clicks", "spend", "conversions", "revenue", "objective", "createdAt", "updatedAt"]
+    },
+    "UploadRecord": {
+      "title": "UploadRecord",
+      "description": "Metadata and validation summary for uploaded CSV/XLSX campaign files.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "brandId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "fileType": { "type": "string", "enum": ["csv", "xlsx"] },
+        "fileSize": { "type": "number" },
+        "storagePath": { "type": "string", "maxLength": 320 },
+        "rowCount": { "type": "number" },
+        "validCount": { "type": "number" },
+        "errorCount": { "type": "number" },
+        "status": { "type": "string", "enum": ["validated", "imported", "failed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "brandId", "fileName", "fileType", "fileSize", "storagePath", "rowCount", "validCount", "errorCount", "status", "createdAt"]
+    },
+    "AnalyticsSnapshot": {
+      "title": "AnalyticsSnapshot",
+      "description": "Aggregated KPI snapshot per brand and date window.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "brandId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "periodLabel": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "totalSpend": { "type": "number" },
+        "totalImpressions": { "type": "number" },
+        "totalClicks": { "type": "number" },
+        "totalConversions": { "type": "number" },
+        "totalRevenue": { "type": "number" },
+        "ctr": { "type": "number" },
+        "cpc": { "type": "number" },
+        "conversionRate": { "type": "number" },
+        "cpa": { "type": "number" },
+        "roas": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "brandId", "periodLabel", "totalSpend", "totalImpressions", "totalClicks", "totalConversions", "totalRevenue", "ctr", "cpc", "conversionRate", "cpa", "roas", "createdAt"]
+    },
+    "AlertRecord": {
+      "title": "AlertRecord",
+      "description": "Transparent rule-based campaign performance alert.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "brandId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "campaignId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "campaignName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "severity": { "type": "string", "enum": ["critical", "warning", "info"] },
+        "ruleName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "thresholdValue": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "observedValue": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "explanation": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "suggestedAction": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "status": { "type": "string", "enum": ["open", "acknowledged", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "brandId", "campaignId", "campaignName", "severity", "ruleName", "thresholdValue", "observedValue", "explanation", "suggestedAction", "status", "createdAt", "updatedAt"]
+    },
+    "RecommendationRecord": {
+      "title": "RecommendationRecord",
+      "description": "Human-reviewed campaign recommendation with decision tracking.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "brandId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "campaignId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "campaignName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "priority": { "type": "string", "enum": ["high", "medium", "low"] },
+        "issueIdentified": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "evidence": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "explanation": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "suggestedAction": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "estimatedImpact": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "confidence": { "type": "string", "enum": ["high", "medium", "low"] },
+        "status": { "type": "string", "enum": ["pending", "saved", "reviewed", "accepted", "rejected"] },
+        "decisionNotes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "brandId", "campaignId", "campaignName", "priority", "issueIdentified", "evidence", "explanation", "suggestedAction", "estimatedImpact", "confidence", "status", "createdAt", "updatedAt"]
+    },
+    "BudgetPlanRecord": {
+      "title": "BudgetPlanRecord",
+      "description": "Saved budget allocation proposal and diminishing-returns constraints.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "brandId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "planName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "totalBudget": { "type": "number" },
+        "testingReservePct": { "type": "number" },
+        "selectedChannels": { "type": "array", "description": "Up to 8 channel names" },
+        "allocationsSummary": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["draft", "approved"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "brandId", "planName", "totalBudget", "testingReservePct", "selectedChannels", "status", "createdAt", "updatedAt"]
+    },
+    "FinancialRecord": {
+      "title": "FinancialRecord",
+      "description": "Monthly business revenue and expense record for forecasting.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "brandId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "periodLabel": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "historicalSales": { "type": "number" },
+        "productCosts": { "type": "number" },
+        "salaries": { "type": "number" },
+        "packaging": { "type": "number" },
+        "shipping": { "type": "number" },
+        "rent": { "type": "number" },
+        "otherExpenses": { "type": "number" },
+        "advertisingExpenses": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "brandId", "periodLabel", "historicalSales", "productCosts", "salaries", "packaging", "shipping", "rent", "otherExpenses", "advertisingExpenses", "createdAt", "updatedAt"]
+    },
+    "ForecastRecord": {
+      "title": "ForecastRecord",
+      "description": "Scenario projection snapshot linked to a brand.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "brandId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "scenario": { "type": "string", "enum": ["optimistic", "baseline", "conservative"] },
+        "modelType": { "type": "string", "enum": ["Linear Regression", "Random Forest Regression", "Scenario Projection"] },
+        "salesGrowthPct": { "type": "number" },
+        "adSpendDeltaPct": { "type": "number" },
+        "productCostDeltaPct": { "type": "number" },
+        "estimatedRevenue": { "type": "number" },
+        "estimatedExpenses": { "type": "number" },
+        "estimatedProfit": { "type": "number" },
+        "profitMarginPct": { "type": "number" },
+        "serviceStatus": { "type": "string", "enum": ["connected", "demo-projection"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "brandId", "scenario", "modelType", "salesGrowthPct", "adSpendDeltaPct", "productCostDeltaPct", "estimatedRevenue", "estimatedExpenses", "estimatedProfit", "profitMarginPct", "serviceStatus", "createdAt"]
+    },
+    "ReportRecord": {
+      "title": "ReportRecord",
+      "description": "Generated executive summary report metadata.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "brandId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "reportType": { "type": "string", "enum": ["Campaign Summary", "Budget Proposal", "Financial Forecast", "Full Executive Brief"] },
+        "dateRangeLabel": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "summaryText": { "type": "string", "minLength": 1, "maxLength": 800 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "brandId", "title", "reportType", "dateRangeLabel", "summaryText", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile document isolated by userId."
+    },
+    "/brands/{brandId}": {
+      "schema": { "$ref": "#/entities/BrandProfile" },
+      "description": "User-owned brand configurations and KPI targets."
+    },
+    "/campaigns/{campaignId}": {
+      "schema": { "$ref": "#/entities/CampaignRecord" },
+      "description": "Uploaded and managed advertising campaign records."
+    },
+    "/uploads/{uploadId}": {
+      "schema": { "$ref": "#/entities/UploadRecord" },
+      "description": "CSV/XLSX file upload history and validation audit."
+    },
+    "/analytics/{analyticsId}": {
+      "schema": { "$ref": "#/entities/AnalyticsSnapshot" },
+      "description": "Persisted KPI snapshots for brands."
+    },
+    "/alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/AlertRecord" },
+      "description": "Campaign issue alerts generated from brand thresholds."
+    },
+    "/recommendations/{recommendationId}": {
+      "schema": { "$ref": "#/entities/RecommendationRecord" },
+      "description": "Prioritised campaign recommendations with user review decisions."
+    },
+    "/budgetPlans/{planId}": {
+      "schema": { "$ref": "#/entities/BudgetPlanRecord" },
+      "description": "Saved budget optimisation plans per brand."
+    },
+    "/financialRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/FinancialRecord" },
+      "description": "Monthly sales and operating/advertising expense records."
+    },
+    "/forecasts/{forecastId}": {
+      "schema": { "$ref": "#/entities/ForecastRecord" },
+      "description": "Financial scenario forecasts per brand."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ReportRecord" },
+      "description": "Exported CSV/PDF summary report logs."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "ADSMART AI",
+  "description": "Intelligent Marketing & Business Growth Platform for campaign analytics, budget optimisation, and financial forecasting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

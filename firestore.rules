@@ -1,0 +1,578 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwnerUid(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isStringBounded(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isNonNegNumber(val) {
+      return (val is int || val is float) && val >= 0;
+    }
+
+    function isValidPlatformList(list) {
+      return list is list && list.size() >= 1 && list.size() <= 8 && list[0] is string && list[0].size() <= 40;
+    }
+
+    function ownsBrand(brandId) {
+      return isValidId(brandId)
+        && exists(/databases/$(database)/documents/brands/$(brandId))
+        && get(/databases/$(database)/documents/brands/$(brandId)).data.ownerUid == request.auth.uid;
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'currency', 'themePreference',
+          'emailAlertsEnabled', 'weeklyDigestEnabled', 'onboardingCompleted',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'companyName', 'roleTitle', 'currency',
+          'themePreference', 'emailAlertsEnabled', 'weeklyDigestEnabled',
+          'onboardingCompleted', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isStringBounded(data.displayName, 1, 120)
+        && isStringBounded(data.email, 3, 160)
+        && (!('companyName' in data) || isStringBounded(data.companyName, 0, 120))
+        && (!('roleTitle' in data) || isStringBounded(data.roleTitle, 0, 80))
+        && data.currency in ['INR', 'USD', 'EUR', 'GBP']
+        && data.themePreference in ['obsidian', 'slate']
+        && data.emailAlertsEnabled is bool
+        && data.weeklyDigestEnabled is bool
+        && data.onboardingCompleted is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBrandProfile(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'businessName', 'industry', 'productOrService',
+          'targetAudience', 'preferredPlatforms', 'monthlyBudget',
+          'campaignObjective', 'targetCpa', 'targetRoas',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid', 'businessName', 'industry', 'productOrService',
+          'targetAudience', 'preferredPlatforms', 'monthlyBudget',
+          'campaignObjective', 'targetCpa', 'targetRoas',
+          'zeroConvSpendThreshold', 'lowConvCtrThreshold',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && isStringBounded(data.businessName, 1, 120)
+        && isStringBounded(data.industry, 1, 80)
+        && isStringBounded(data.productOrService, 1, 240)
+        && isStringBounded(data.targetAudience, 1, 240)
+        && isValidPlatformList(data.preferredPlatforms)
+        && isNonNegNumber(data.monthlyBudget)
+        && data.campaignObjective in ['Awareness', 'Traffic', 'Leads', 'Conversions', 'Retention']
+        && isNonNegNumber(data.targetCpa)
+        && isNonNegNumber(data.targetRoas)
+        && (!('zeroConvSpendThreshold' in data) || isNonNegNumber(data.zeroConvSpendThreshold))
+        && (!('lowConvCtrThreshold' in data) || isNonNegNumber(data.lowConvCtrThreshold))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCampaignRecord(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'brandId', 'platform', 'campaignName', 'date',
+          'impressions', 'clicks', 'spend', 'conversions', 'revenue',
+          'objective', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid', 'brandId', 'uploadId', 'platform', 'campaignName', 'date',
+          'impressions', 'clicks', 'spend', 'conversions', 'revenue',
+          'objective', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.brandId)
+        && (!('uploadId' in data) || isValidId(data.uploadId))
+        && data.platform in ['Google Ads', 'Instagram Ads', 'Facebook Ads', 'LinkedIn Ads', 'YouTube Ads', 'Other']
+        && isStringBounded(data.campaignName, 1, 160)
+        && isStringBounded(data.date, 8, 32)
+        && isNonNegNumber(data.impressions)
+        && isNonNegNumber(data.clicks)
+        && isNonNegNumber(data.spend)
+        && isNonNegNumber(data.conversions)
+        && isNonNegNumber(data.revenue)
+        && isStringBounded(data.objective, 1, 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUploadRecord(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'brandId', 'fileName', 'fileType', 'fileSize',
+          'storagePath', 'rowCount', 'validCount', 'errorCount', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid', 'brandId', 'fileName', 'fileType', 'fileSize',
+          'storagePath', 'rowCount', 'validCount', 'errorCount', 'status', 'createdAt'
+        ])
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.brandId)
+        && isStringBounded(data.fileName, 1, 180)
+        && data.fileType in ['csv', 'xlsx']
+        && isNonNegNumber(data.fileSize)
+        && isStringBounded(data.storagePath, 0, 320)
+        && isNonNegNumber(data.rowCount)
+        && isNonNegNumber(data.validCount)
+        && isNonNegNumber(data.errorCount)
+        && data.status in ['validated', 'imported', 'failed']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAnalyticsSnapshot(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'brandId', 'periodLabel', 'totalSpend', 'totalImpressions',
+          'totalClicks', 'totalConversions', 'totalRevenue', 'ctr', 'cpc',
+          'conversionRate', 'cpa', 'roas', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid', 'brandId', 'periodLabel', 'totalSpend', 'totalImpressions',
+          'totalClicks', 'totalConversions', 'totalRevenue', 'ctr', 'cpc',
+          'conversionRate', 'cpa', 'roas', 'createdAt'
+        ])
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.brandId)
+        && isStringBounded(data.periodLabel, 1, 80)
+        && isNonNegNumber(data.totalSpend)
+        && isNonNegNumber(data.totalImpressions)
+        && isNonNegNumber(data.totalClicks)
+        && isNonNegNumber(data.totalConversions)
+        && isNonNegNumber(data.totalRevenue)
+        && isNonNegNumber(data.ctr)
+        && isNonNegNumber(data.cpc)
+        && isNonNegNumber(data.conversionRate)
+        && isNonNegNumber(data.cpa)
+        && isNonNegNumber(data.roas)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAlertRecord(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'brandId', 'campaignId', 'campaignName', 'severity',
+          'ruleName', 'thresholdValue', 'observedValue', 'explanation',
+          'suggestedAction', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid', 'brandId', 'campaignId', 'campaignName', 'severity',
+          'ruleName', 'thresholdValue', 'observedValue', 'explanation',
+          'suggestedAction', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.brandId)
+        && isValidId(data.campaignId)
+        && isStringBounded(data.campaignName, 1, 160)
+        && data.severity in ['critical', 'warning', 'info']
+        && isStringBounded(data.ruleName, 1, 120)
+        && isStringBounded(data.thresholdValue, 1, 64)
+        && isStringBounded(data.observedValue, 1, 64)
+        && isStringBounded(data.explanation, 1, 400)
+        && isStringBounded(data.suggestedAction, 1, 300)
+        && data.status in ['open', 'acknowledged', 'resolved']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRecommendationRecord(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'brandId', 'campaignId', 'campaignName', 'priority',
+          'issueIdentified', 'evidence', 'explanation', 'suggestedAction',
+          'estimatedImpact', 'confidence', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid', 'brandId', 'campaignId', 'campaignName', 'priority',
+          'issueIdentified', 'evidence', 'explanation', 'suggestedAction',
+          'estimatedImpact', 'confidence', 'status', 'decisionNotes',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.brandId)
+        && isValidId(data.campaignId)
+        && isStringBounded(data.campaignName, 1, 160)
+        && data.priority in ['high', 'medium', 'low']
+        && isStringBounded(data.issueIdentified, 1, 200)
+        && isStringBounded(data.evidence, 1, 300)
+        && isStringBounded(data.explanation, 1, 400)
+        && isStringBounded(data.suggestedAction, 1, 300)
+        && isStringBounded(data.estimatedImpact, 1, 160)
+        && data.confidence in ['high', 'medium', 'low']
+        && data.status in ['pending', 'saved', 'reviewed', 'accepted', 'rejected']
+        && (!('decisionNotes' in data) || isStringBounded(data.decisionNotes, 0, 300))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBudgetPlanRecord(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'brandId', 'planName', 'totalBudget', 'testingReservePct',
+          'selectedChannels', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid', 'brandId', 'planName', 'totalBudget', 'testingReservePct',
+          'selectedChannels', 'allocationsSummary', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.brandId)
+        && isStringBounded(data.planName, 1, 120)
+        && isNonNegNumber(data.totalBudget)
+        && isNonNegNumber(data.testingReservePct)
+        && data.testingReservePct <= 100
+        && isValidPlatformList(data.selectedChannels)
+        && (!('allocationsSummary' in data) || isStringBounded(data.allocationsSummary, 0, 600))
+        && data.status in ['draft', 'approved']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFinancialRecord(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'brandId', 'periodLabel', 'historicalSales', 'productCosts',
+          'salaries', 'packaging', 'shipping', 'rent', 'otherExpenses',
+          'advertisingExpenses', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid', 'brandId', 'periodLabel', 'historicalSales', 'productCosts',
+          'salaries', 'packaging', 'shipping', 'rent', 'otherExpenses',
+          'advertisingExpenses', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.brandId)
+        && isStringBounded(data.periodLabel, 1, 40)
+        && isNonNegNumber(data.historicalSales)
+        && isNonNegNumber(data.productCosts)
+        && isNonNegNumber(data.salaries)
+        && isNonNegNumber(data.packaging)
+        && isNonNegNumber(data.shipping)
+        && isNonNegNumber(data.rent)
+        && isNonNegNumber(data.otherExpenses)
+        && isNonNegNumber(data.advertisingExpenses)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidForecastRecord(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'brandId', 'scenario', 'modelType', 'salesGrowthPct',
+          'adSpendDeltaPct', 'productCostDeltaPct', 'estimatedRevenue',
+          'estimatedExpenses', 'estimatedProfit', 'profitMarginPct',
+          'serviceStatus', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid', 'brandId', 'scenario', 'modelType', 'salesGrowthPct',
+          'adSpendDeltaPct', 'productCostDeltaPct', 'estimatedRevenue',
+          'estimatedExpenses', 'estimatedProfit', 'profitMarginPct',
+          'serviceStatus', 'createdAt'
+        ])
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.brandId)
+        && data.scenario in ['optimistic', 'baseline', 'conservative']
+        && data.modelType in ['Linear Regression', 'Random Forest Regression', 'Scenario Projection']
+        && (data.salesGrowthPct is int || data.salesGrowthPct is float)
+        && (data.adSpendDeltaPct is int || data.adSpendDeltaPct is float)
+        && (data.productCostDeltaPct is int || data.productCostDeltaPct is float)
+        && isNonNegNumber(data.estimatedRevenue)
+        && isNonNegNumber(data.estimatedExpenses)
+        && (data.estimatedProfit is int || data.estimatedProfit is float)
+        && (data.profitMarginPct is int || data.profitMarginPct is float)
+        && data.serviceStatus in ['connected', 'demo-projection']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReportRecord(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'brandId', 'title', 'reportType', 'dateRangeLabel',
+          'summaryText', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid', 'brandId', 'title', 'reportType', 'dateRangeLabel',
+          'summaryText', 'createdAt'
+        ])
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.brandId)
+        && isStringBounded(data.title, 1, 160)
+        && data.reportType in ['Campaign Summary', 'Budget Proposal', 'Financial Forecast', 'Full Executive Brief']
+        && isStringBounded(data.dateRangeLabel, 1, 80)
+        && isStringBounded(data.summaryText, 1, 800)
+        && data.createdAt is timestamp;
+    }
+
+    // 4. Collection Rules
+
+    // Users (PII isolated to owner only; list explicitly forbidden)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwnerUid(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwnerUid(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwnerUid(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'companyName', 'roleTitle', 'currency',
+            'themePreference', 'emailAlertsEnabled', 'weeklyDigestEnabled',
+            'onboardingCompleted', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(userId) && isOwnerUid(userId);
+    }
+
+    // Brands
+    match /brands/{brandId} {
+      allow get: if isValidId(brandId) && isOwnerUid(existing().ownerUid);
+      allow list: if isSignedIn() && existing().ownerUid == request.auth.uid;
+      allow create: if isValidId(brandId)
+        && isSignedIn()
+        && isValidBrandProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(brandId)
+        && isOwnerUid(existing().ownerUid)
+        && isValidBrandProfile(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'businessName', 'industry', 'productOrService', 'targetAudience',
+            'preferredPlatforms', 'monthlyBudget', 'campaignObjective',
+            'targetCpa', 'targetRoas', 'zeroConvSpendThreshold',
+            'lowConvCtrThreshold', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(brandId) && isOwnerUid(existing().ownerUid);
+    }
+
+    // Campaigns
+    match /campaigns/{campaignId} {
+      allow get: if isValidId(campaignId) && isOwnerUid(existing().ownerUid);
+      allow list: if isSignedIn() && existing().ownerUid == request.auth.uid;
+      allow create: if isValidId(campaignId)
+        && isSignedIn()
+        && isValidCampaignRecord(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ownsBrand(incoming().brandId);
+      allow update: if isValidId(campaignId)
+        && isOwnerUid(existing().ownerUid)
+        && isValidCampaignRecord(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().brandId == existing().brandId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'platform', 'campaignName', 'date', 'impressions', 'clicks',
+            'spend', 'conversions', 'revenue', 'objective', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(campaignId) && isOwnerUid(existing().ownerUid);
+    }
+
+    // Uploads
+    match /uploads/{uploadId} {
+      allow get: if isValidId(uploadId) && isOwnerUid(existing().ownerUid);
+      allow list: if isSignedIn() && existing().ownerUid == request.auth.uid;
+      allow create: if isValidId(uploadId)
+        && isSignedIn()
+        && isValidUploadRecord(incoming())
+        && incoming().createdAt == request.time
+        && ownsBrand(incoming().brandId);
+      allow update: if isValidId(uploadId)
+        && isOwnerUid(existing().ownerUid)
+        && existing().status != 'imported'
+        && isValidUploadRecord(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().brandId == existing().brandId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'validCount', 'errorCount']);
+      allow delete: if isValidId(uploadId) && isOwnerUid(existing().ownerUid);
+    }
+
+    // Analytics Snapshots
+    match /analytics/{analyticsId} {
+      allow get: if isValidId(analyticsId) && isOwnerUid(existing().ownerUid);
+      allow list: if isSignedIn() && existing().ownerUid == request.auth.uid;
+      allow create: if isValidId(analyticsId)
+        && isSignedIn()
+        && isValidAnalyticsSnapshot(incoming())
+        && incoming().createdAt == request.time
+        && ownsBrand(incoming().brandId);
+      allow update: if false;
+      allow delete: if isValidId(analyticsId) && isOwnerUid(existing().ownerUid);
+    }
+
+    // Alerts
+    match /alerts/{alertId} {
+      allow get: if isValidId(alertId) && isOwnerUid(existing().ownerUid);
+      allow list: if isSignedIn() && existing().ownerUid == request.auth.uid;
+      allow create: if isValidId(alertId)
+        && isSignedIn()
+        && isValidAlertRecord(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ownsBrand(incoming().brandId);
+      allow update: if isValidId(alertId)
+        && isOwnerUid(existing().ownerUid)
+        && existing().status != 'resolved'
+        && isValidAlertRecord(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().brandId == existing().brandId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(alertId) && isOwnerUid(existing().ownerUid);
+    }
+
+    // Recommendations (Human review & terminal lock on accepted/rejected)
+    match /recommendations/{recommendationId} {
+      allow get: if isValidId(recommendationId) && isOwnerUid(existing().ownerUid);
+      allow list: if isSignedIn() && existing().ownerUid == request.auth.uid;
+      allow create: if isValidId(recommendationId)
+        && isSignedIn()
+        && isValidRecommendationRecord(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ownsBrand(incoming().brandId);
+      allow update: if isValidId(recommendationId)
+        && isOwnerUid(existing().ownerUid)
+        && !(existing().status in ['accepted', 'rejected'])
+        && isValidRecommendationRecord(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().brandId == existing().brandId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'decisionNotes', 'updatedAt']);
+      allow delete: if isValidId(recommendationId) && isOwnerUid(existing().ownerUid);
+    }
+
+    // Budget Plans
+    match /budgetPlans/{planId} {
+      allow get: if isValidId(planId) && isOwnerUid(existing().ownerUid);
+      allow list: if isSignedIn() && existing().ownerUid == request.auth.uid;
+      allow create: if isValidId(planId)
+        && isSignedIn()
+        && isValidBudgetPlanRecord(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ownsBrand(incoming().brandId);
+      allow update: if isValidId(planId)
+        && isOwnerUid(existing().ownerUid)
+        && existing().status != 'approved'
+        && isValidBudgetPlanRecord(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().brandId == existing().brandId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'planName', 'totalBudget', 'testingReservePct',
+            'selectedChannels', 'allocationsSummary', 'status', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(planId) && isOwnerUid(existing().ownerUid);
+    }
+
+    // Financial Records
+    match /financialRecords/{recordId} {
+      allow get: if isValidId(recordId) && isOwnerUid(existing().ownerUid);
+      allow list: if isSignedIn() && existing().ownerUid == request.auth.uid;
+      allow create: if isValidId(recordId)
+        && isSignedIn()
+        && isValidFinancialRecord(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ownsBrand(incoming().brandId);
+      allow update: if isValidId(recordId)
+        && isOwnerUid(existing().ownerUid)
+        && isValidFinancialRecord(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().brandId == existing().brandId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'periodLabel', 'historicalSales', 'productCosts', 'salaries',
+            'packaging', 'shipping', 'rent', 'otherExpenses',
+            'advertisingExpenses', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(recordId) && isOwnerUid(existing().ownerUid);
+    }
+
+    // Forecasts
+    match /forecasts/{forecastId} {
+      allow get: if isValidId(forecastId) && isOwnerUid(existing().ownerUid);
+      allow list: if isSignedIn() && existing().ownerUid == request.auth.uid;
+      allow create: if isValidId(forecastId)
+        && isSignedIn()
+        && isValidForecastRecord(incoming())
+        && incoming().createdAt == request.time
+        && ownsBrand(incoming().brandId);
+      allow update: if false;
+      allow delete: if isValidId(forecastId) && isOwnerUid(existing().ownerUid);
+    }
+
+    // Reports
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && isOwnerUid(existing().ownerUid);
+      allow list: if isSignedIn() && existing().ownerUid == request.auth.uid;
+      allow create: if isValidId(reportId)
+        && isSignedIn()
+        && isValidReportRecord(incoming())
+        && incoming().createdAt == request.time
+        && ownsBrand(incoming().brandId);
+      allow update: if false;
+      allow delete: if isValidId(reportId) && isOwnerUid(existing().ownerUid);
+    }
+  }
+}
